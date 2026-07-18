@@ -61,16 +61,23 @@ add_custom_command(
 )
 
 # Build kernel object
-add_library(kernel_c OBJECT
+add_library(kernel_c STATIC
         ${CMAKE_SOURCE_DIR}/kernel/kernel.c
+        ${CMAKE_SOURCE_DIR}/drivers/vga/colors.h
+        ${CMAKE_SOURCE_DIR}/drivers/vga/vga.c
+        ${CMAKE_SOURCE_DIR}/drivers/vga/vga.h
+        ${CMAKE_SOURCE_DIR}/arch/x86/io.h
+
 )
 
 target_include_directories(kernel_c PRIVATE
+        ${CMAKE_SOURCE_DIR}
         ${LIB_DIR}
 )
 
 target_compile_options(kernel_c PRIVATE
         -ffreestanding
+        -nostdinc
         -m64
         -mno-red-zone
 )
@@ -81,13 +88,13 @@ add_custom_command(
         COMMAND ${CROSS_LD}
             -T ${CONFIG_DIR}/linker.ld
             ${KERNEL_ASM_OBJ}
-            $<TARGET_OBJECTS:kernel_c>
+            $<TARGET_FILE:kernel_c>
             -o ${KERNEL_ELF}
 
         DEPENDS
             ${CONFIG_DIR}/linker.ld
             ${KERNEL_ASM_OBJ}
-            kernel_c
+            $<TARGET_FILE:kernel_c>
 
         COMMENT "Building kernel ELF..."
 )
