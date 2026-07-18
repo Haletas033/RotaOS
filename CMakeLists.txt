@@ -1,63 +1,166 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 3.20)
+cmake_minimum_required(VERSION 3.20)
 
 project(osdev C ASM)
 
-enable_language(ASM)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_custom_target(os
-        COMMAND nasm -f bin
-            -i ${CMAKE_BINARY_DIR}/
-            ${CMAKE_SOURCE_DIR}/loader.asm
-            -o ${CMAKE_BINARY_DIR}/loader.bin
+# ====================[TOOLS]====================
+find_program(NASM nasm REQUIRED)
+find_program(OBJCOPY objcopy REQUIRED)
+find_program(TRUNCATE truncate REQUIRED)
+find_program(CAT cat REQUIRED)
+find_program(QEMU qemu-system-x86_64 REQUIRED)
 
-        COMMAND nasm -f elf64
-            ${CMAKE_SOURCE_DIR}/kernel.asm
-            -o ${CMAKE_BINARY_DIR}/kernel.asm.o
+set(CROSS_PREFIX x86_64-linux-gnu)
 
-        COMMAND x86_64-linux-gnu-gcc
-            -ffreestanding
-            -m64
-            -mno-red-zone
-            -c
-            ${CMAKE_SOURCE_DIR}/kernel.c
-            -o ${CMAKE_BINARY_DIR}/kernel.o
+find_program(CROSS_LD  ${CROSS_PREFIX}-ld REQUIRED)
 
-        COMMAND x86_64-linux-gnu-ld
-            -T ${CMAKE_SOURCE_DIR}/linker.ld
-            ${CMAKE_BINARY_DIR}/kernel.asm.o
-            ${CMAKE_BINARY_DIR}/kernel.o
-            -o ${CMAKE_BINARY_DIR}/kernel.elf
+# ====================[DIRS]====================
+set(BOOT_DIR   ${CMAKE_SOURCE_DIR}/bootloader)
+set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernel)
+set(LIB_DIR ${CMAKE_SOURCE_DIR}/lib)
+set(CONFIG_DIR ${CMAKE_SOURCE_DIR}/config)
 
-        COMMAND objcopy
-            -O binary
-            ${CMAKE_BINARY_DIR}/kernel.elf
-            ${CMAKE_BINARY_DIR}/kernel.bin
+set(BIN_DIR ${CMAKE_BINARY_DIR})
+
+# ================[OUTPUT FILES]================
+set(BOOT_BIN        ${BIN_DIR}/boot.bin)
+set(LOADER_BIN      ${BIN_DIR}/loader.bin)
+set(KERNEL_BIN      ${BIN_DIR}/kernel.bin)
+set(KERNEL_ELF      ${BIN_DIR}/kernel.elf)
+set(KERNEL_ASM_OBJ  ${BIN_DIR}/kernel.asm.o)
+set(SIZES_INC       ${BIN_DIR}/sizes.inc)
+set(OS_IMAGE        ${BIN_DIR}/rota.img)
+
+# Build loader binary
+add_custom_command(
+        OUTPUT ${LOADER_BIN}
+        COMMAND ${NASM} -f bin
+            -i ${BIN_DIR}/
+            ${BOOT_DIR}/loader.asm
+            -o ${LOADER_BIN}
 
         # Make sure sectors and 512 byte aligned
-        COMMAND truncate -s %512 ${CMAKE_BINARY_DIR}/loader.bin
-        COMMAND truncate -s %512 ${CMAKE_BINARY_DIR}/kernel.bin
+        COMMAND ${TRUNCATE} -s %512 ${LOADER_BIN}
 
+        DEPENDS ${BOOT_DIR}/loader.asm
+
+        COMMENT "Building loader binary..."
+)
+
+# Build kernel assembly object
+add_custom_command(
+        OUTPUT ${KERNEL_ASM_OBJ}
+        COMMAND ${NASM} -f elf64
+            ${BOOT_DIR}/kernel.asm
+            -o ${KERNEL_ASM_OBJ}
+
+        DEPENDS ${BOOT_DIR}/kernel.asm
+
+        COMMENT "Building kernel assembly object..."
+)
+
+# Build kernel object
+add_library(kernel_c OBJECT
+        ${CMAKE_SOURCE_DIR}/kernel/kernel.c
+)
+
+target_include_directories(kernel_c PRIVATE
+        ${LIB_DIR}
+)
+
+target_compile_options(kernel_c PRIVATE
+        -ffreestanding
+        -m64
+        -mno-red-zone
+)
+
+# Build kernel ELF
+add_custom_command(
+        OUTPUT ${KERNEL_ELF}
+        COMMAND ${CROSS_LD}
+            -T ${CONFIG_DIR}/linker.ld
+            ${KERNEL_ASM_OBJ}
+            $<TARGET_OBJECTS:kernel_c>
+            -o ${KERNEL_ELF}
+
+        DEPENDS
+            ${CONFIG_DIR}/linker.ld
+            ${KERNEL_ASM_OBJ}
+            kernel_c
+
+        COMMENT "Building kernel ELF..."
+)
+
+# Build kernel binary
+add_custom_command(
+        OUTPUT ${KERNEL_BIN}
+        COMMAND ${OBJCOPY}
+            -O binary
+            ${KERNEL_ELF}
+            ${KERNEL_BIN}
+
+        # Make sure sectors and 512 byte aligned
+        COMMAND ${TRUNCATE} -s %512 ${KERNEL_BIN}
+
+        DEPENDS ${KERNEL_ELF}
+
+        COMMENT "Building kernel binary..."
+)
+
+# Generate sector sizes
+add_custom_command(
+        OUTPUT ${SIZES_INC}
         COMMAND ${CMAKE_COMMAND}
-            -DBIN_DIR=${CMAKE_BINARY_DIR}
-            -P ${CMAKE_SOURCE_DIR}/generate_sizes.cmake
+            -DBIN_DIR=${BIN_DIR}
+            -P ${CONFIG_DIR}/generate_sizes.cmake
 
-        COMMAND nasm -f bin
-            -i ${CMAKE_BINARY_DIR}/
-            ${CMAKE_SOURCE_DIR}/boot.asm
-            -o ${CMAKE_BINARY_DIR}/boot.bin
+        DEPENDS
+            ${LOADER_BIN}
+            ${KERNEL_BIN}
 
-        COMMAND cat
-            ${CMAKE_BINARY_DIR}/boot.bin
-            ${CMAKE_BINARY_DIR}/loader.bin
-            ${CMAKE_BINARY_DIR}/kernel.bin
-            > ${CMAKE_BINARY_DIR}/os.img
+        COMMENT "Generating sector sizes..."
+)
 
-        COMMENT "Building OS image"
+# Build boot binary
+add_custom_command(
+        OUTPUT ${BOOT_BIN}
+        COMMAND ${NASM} -f bin
+            -i ${BIN_DIR}/
+            ${BOOT_DIR}/boot.asm
+            -o ${BOOT_BIN}
+
+        DEPENDS
+            ${BOOT_DIR}/boot.asm
+            ${SIZES_INC}
+
+        COMMENT "Building boot binary..."
+)
+
+# Build OS image
+add_custom_command(
+        OUTPUT ${OS_IMAGE}
+        COMMAND ${CAT}
+            ${BOOT_BIN}
+            ${LOADER_BIN}
+            ${KERNEL_BIN}
+            > ${OS_IMAGE}
+
+        DEPENDS
+            ${LOADER_BIN}
+            ${KERNEL_BIN}
+            ${BOOT_BIN}
+
+        COMMENT "Building OS image..."
+)
+
+add_custom_target(os
+    DEPENDS ${OS_IMAGE}
 )
 
 add_custom_target(run
-        COMMAND qemu-system-x86_64
-            -drive format=raw,file=${CMAKE_BINARY_DIR}/os.img
+    COMMAND ${QEMU}
+        -drive format=raw,file=${OS_IMAGE}
 
         DEPENDS os
 
