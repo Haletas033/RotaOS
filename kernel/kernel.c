@@ -2,26 +2,31 @@
 #include <drivers/vga/colors.h>
 #include <drivers/vga/vga.h>
 
-void start_kernel(void) {
-	volatile uint16_t *video = VGA_VIDEO_MEMORY;
-	vga_clear_screen(video, ' ', VGA_DEFAULT_COLOR);
+#include "arch/x86/idt.h"
 
+void start_kernel(void) {
+	vga_clear_screen(default_video, ' ', VGA_DEFAULT_COLOR);
+
+	// Print color set
 	for (uint8_t i = 0; i < 16; ++i) {
-		vga_print_char(video, 0xDB, i & 0x0F);
+		vga_print_char(default_video, 0xDB, i & 0x0F);
 	}
 
-	vga_print_char(video, '\n', 0x00);
+	vga_print_char(default_video, '\n', 0x00);
 
-	vga_print_str(video, "Welcome to Rota OS v0.0.1\n\n", VGA_DEFAULT_COLOR);
+	vga_print_str(default_video, "Welcome to Rota OS v0.0.1\n\n", VGA_DEFAULT_COLOR);
 
-	vga_print_str(video, "character set: \n", VGA_DEFAULT_COLOR);
+	vga_print_str(default_video, "character set: \n", VGA_DEFAULT_COLOR);
 
+	// Print character set
 	for (uint16_t i = 0x01; i <= 0xFF; ++i) {
 		if (i % 16 == 0) {
-			vga_print_char(video, '\n', 0x00);
+			vga_print_char(default_video, '\n', 0x00);
 		}
-		vga_print_char(video, i, VGA_DEFAULT_COLOR);
+		vga_print_char(default_video, i, VGA_DEFAULT_COLOR);
 	}
+
+	idt_init();
 
 	while (1) {
 		__asm("HLT");

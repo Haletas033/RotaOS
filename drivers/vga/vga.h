@@ -8,7 +8,10 @@
 #define VGA_SIZE (VGA_ROW_COUNT * VGA_ROW_WIDTH)
 
 #define PACK_CHR_ATTRS(chr, attrs) (((uint8_t)attrs << 8) | (uint8_t)chr)
-#include "stdint.h"
+
+#include <stdint.h>
+
+extern volatile uint16_t *default_video;
 
 void vga_move_cursor(uint16_t pos);
 void vga_clear_rows(volatile uint16_t *video, uint16_t start_row, uint16_t end_row,

@@ -4,6 +4,8 @@
 #include <drivers/vga/colors.h>
 #include <arch/x86/io.h>
 
+volatile uint16_t *default_video = VGA_VIDEO_MEMORY;
+
 static uint16_t vga_cursor_pos = 0;
 
 void vga_move_cursor(const uint16_t pos) {

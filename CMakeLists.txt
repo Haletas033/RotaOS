@@ -2,8 +2,6 @@ cmake_minimum_required(VERSION 3.20)
 
 project(osdev C ASM)
 
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
 # ====================[TOOLS]====================
 find_program(NASM nasm REQUIRED)
 find_program(OBJCOPY objcopy REQUIRED)
@@ -20,6 +18,7 @@ set(BOOT_DIR   ${CMAKE_SOURCE_DIR}/bootloader)
 set(KERNEL_DIR ${CMAKE_SOURCE_DIR}/kernel)
 set(LIB_DIR ${CMAKE_SOURCE_DIR}/lib)
 set(CONFIG_DIR ${CMAKE_SOURCE_DIR}/config)
+set(ARCH_x86_DIR ${CMAKE_SOURCE_DIR}/arch/x86)
 
 set(BIN_DIR ${CMAKE_BINARY_DIR})
 
@@ -29,6 +28,7 @@ set(LOADER_BIN      ${BIN_DIR}/loader.bin)
 set(KERNEL_BIN      ${BIN_DIR}/kernel.bin)
 set(KERNEL_ELF      ${BIN_DIR}/kernel.elf)
 set(KERNEL_ASM_OBJ  ${BIN_DIR}/kernel.asm.o)
+set(ISR_ASM_OBJ     ${BIN_DIR}/isr.asm.o)
 set(SIZES_INC       ${BIN_DIR}/sizes.inc)
 set(OS_IMAGE        ${BIN_DIR}/rota.img)
 
@@ -46,6 +46,18 @@ add_custom_command(
         DEPENDS ${BOOT_DIR}/loader.asm
 
         COMMENT "Building loader binary..."
+)
+
+# Build isr assembly object
+add_custom_command(
+        OUTPUT ${ISR_ASM_OBJ}
+        COMMAND ${NASM} -f elf64
+        ${ARCH_x86_DIR}/isr_stub_table.asm
+        -o ${ISR_ASM_OBJ}
+
+        DEPENDS ${ARCH_x86_DIR}/isr_stub_table.asm
+
+        COMMENT "Building isr assembly object..."
 )
 
 # Build kernel assembly object
@@ -67,8 +79,12 @@ add_library(kernel_c STATIC
         ${CMAKE_SOURCE_DIR}/drivers/vga/vga.c
         ${CMAKE_SOURCE_DIR}/drivers/vga/vga.h
         ${CMAKE_SOURCE_DIR}/arch/x86/io.h
-
+        ${CMAKE_SOURCE_DIR}/arch/x86/idt.h
+        ${CMAKE_SOURCE_DIR}/arch/x86/idt.c
+        ${CMAKE_SOURCE_DIR}/arch/x86/scancode.h
+        ${CMAKE_SOURCE_DIR}/arch/x86/port.h
 )
+
 
 target_include_directories(kernel_c PRIVATE
         ${CMAKE_SOURCE_DIR}
@@ -79,6 +95,7 @@ target_compile_options(kernel_c PRIVATE
         -ffreestanding
         -nostdinc
         -m64
+        -mgeneral-regs-only
         -mno-red-zone
 )
 
@@ -88,12 +105,14 @@ add_custom_command(
         COMMAND ${CROSS_LD}
             -T ${CONFIG_DIR}/linker.ld
             ${KERNEL_ASM_OBJ}
+            ${ISR_ASM_OBJ}
             $<TARGET_FILE:kernel_c>
             -o ${KERNEL_ELF}
 
         DEPENDS
             ${CONFIG_DIR}/linker.ld
             ${KERNEL_ASM_OBJ}
+            ${ISR_ASM_OBJ}
             $<TARGET_FILE:kernel_c>
 
         COMMENT "Building kernel ELF..."
@@ -168,6 +187,8 @@ add_custom_target(os
 add_custom_target(run
     COMMAND ${QEMU}
         -drive format=raw,file=${OS_IMAGE}
+        -audiodev sdl,id=speaker
+        -machine pcspk-audiodev=speaker
 
         DEPENDS os
 
