@@ -1,5 +1,5 @@
-#ifndef OSDEV_IO_H
-#define OSDEV_IO_H
+#ifndef ROTA_IO_H
+#define ROTA_IO_H
 
 #include <stdint.h>
 
@@ -23,4 +23,4 @@ static uint8_t inb(uint16_t port) {
 	return value;
 }
 
-#endif //OSDEV_IO_H
+#endif //ROTA_IO_H

@@ -1,5 +1,8 @@
-#ifndef OSDEV_IDT_H
-#define OSDEV_IDT_H
+#ifndef ROTA_IDT_H
+#define ROTA_IDT_H
+
+#define PACK_ISR_FLAGS(PRESENT, MODE, GATE) (PRESENT) << 7 | (PRESENT) << 5 | 0 << 4 | (GATE)
+#define DEFAULT_ISR_FLAGS PACK_ISR_FLAGS(1, 0, 14)
 
 #include <stdint.h>
 
@@ -20,4 +23,4 @@ struct idtr_t {
 
 void idt_init(void);
 
-#endif //OSDEV_IDT_H
+#endif //ROTA_IDT_H

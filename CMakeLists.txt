@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(osdev C ASM)
+project(rota C ASM)
 
 # ====================[TOOLS]====================
 find_program(NASM nasm REQUIRED)
@@ -83,6 +83,12 @@ add_library(kernel_c STATIC
         ${CMAKE_SOURCE_DIR}/arch/x86/idt.c
         ${CMAKE_SOURCE_DIR}/arch/x86/scancode.h
         ${CMAKE_SOURCE_DIR}/arch/x86/port.h
+        drivers/keyboard/keyboard.h
+        drivers/keyboard/keyboard.c
+        drivers/timer/timer.h
+        drivers/timer/timer.c
+        drivers/speaker/speaker.h
+        drivers/speaker/speaker.c
 )
 
 

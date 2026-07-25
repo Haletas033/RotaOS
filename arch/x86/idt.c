@@ -3,7 +3,6 @@
 #include "io.h"
 #include "drivers/vga/colors.h"
 #include "drivers/vga/vga.h"
-#include <arch/x86/scancode.h>
 #include <arch/x86/port.h>
 
 __attribute__((aligned(0x10)))
@@ -27,18 +26,8 @@ void remap_pic(void) {
         outb(PIC2_DATA, 0x01);
 
         // Mask
-        outb(PIC1_DATA, 0xFD);
+        outb(PIC1_DATA, 0xFC);
         outb(PIC2_DATA, 0xFF);
-}
-
-void keyboard_handler(void) {
-        const uint16_t scancode = inb(PS2_DATA);
-        if (scancode & 0x80) {
-                outb(PIC1_CMD, 0x20);
-                return;
-        }
-        vga_print_char(default_video, scancodes[scancode], VGA_DEFAULT_COLOR);
-        outb(0x20, 0x20);
 }
 
 void exception_handler(void) {
@@ -59,18 +48,15 @@ void idt_set_descriptor(const uint8_t vector, void *isr, const uint8_t flags) {
 }
 
 extern void *isr_stub_table[];
-extern void isr_stub_33(void);
 
 static struct idtr_t idtr;
 void idt_init(void) {
         idtr.limit = sizeof(idt) - 1;
         idtr.base = (uint64_t)&idt[0];
 
-        for (uint8_t vector = 0; vector < 32; ++vector) {
-                idt_set_descriptor(vector, isr_stub_table[vector], 0b10001110);
+        for (uint8_t vector = 0; vector < 34; ++vector) {
+                idt_set_descriptor(vector, isr_stub_table[vector], DEFAULT_ISR_FLAGS);
         }
-
-        idt_set_descriptor(33, isr_stub_33, 0b10001110);
 
         __asm__ volatile("LIDT %0" :: "m"(idtr));
         remap_pic();

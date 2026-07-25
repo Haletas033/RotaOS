@@ -1,6 +1,9 @@
-#ifndef OSDEV_SCANCODE_H
-#define OSDEV_SCANCODE_H
+#ifndef ROTA_SCANCODE_H
+#define ROTA_SCANCODE_H
 #include <stdint.h>
+
+#define L_SHIFT 42
+#define CAPS_LOCK 58
 
 uint16_t scancodes[] = {
         0 /* Error */,
@@ -15,7 +18,6 @@ uint16_t scancodes[] = {
         0 /* Keypad-* */,
         0 /* L Alt */,
         ' '
-
 };
 
-#endif //OSDEV_SCANCODE_H
+#endif //ROTA_SCANCODE_H

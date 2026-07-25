@@ -2,9 +2,16 @@
 #include <drivers/vga/colors.h>
 #include <drivers/vga/vga.h>
 
-#include "arch/x86/idt.h"
+#include <arch/x86/idt.h>
+
+#include "drivers/speaker/speaker.h"
+#include "drivers/timer/timer.h"
 
 void start_kernel(void) {
+	idt_init();
+	set_PIT_rate(1000);
+	set_speaker_hertz(440);
+
 	vga_clear_screen(default_video, ' ', VGA_DEFAULT_COLOR);
 
 	// Print color set
@@ -25,8 +32,6 @@ void start_kernel(void) {
 		}
 		vga_print_char(default_video, i, VGA_DEFAULT_COLOR);
 	}
-
-	idt_init();
 
 	while (1) {
 		__asm("HLT");

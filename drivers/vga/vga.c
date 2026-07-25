@@ -4,6 +4,9 @@
 #include <drivers/vga/colors.h>
 #include <arch/x86/io.h>
 
+#include "drivers/speaker/speaker.h"
+#include "drivers/timer/timer.h"
+
 volatile uint16_t *default_video = VGA_VIDEO_MEMORY;
 
 static uint16_t vga_cursor_pos = 0;
@@ -55,6 +58,20 @@ void vga_scroll_screen(volatile uint16_t *video, const uint8_t rows) {
 void vga_print_char(volatile uint16_t *video, const uint8_t chr, const uint8_t attrs) {
 	if (chr == '\n') {
 		vga_cursor_pos += VGA_ROW_WIDTH - (vga_cursor_pos % VGA_ROW_WIDTH);
+	} else if (chr == '\t') {
+		vga_cursor_pos += TAB_WIDTH;
+	} else if (chr == '\r') {
+		vga_cursor_pos -= vga_cursor_pos % VGA_ROW_WIDTH;
+	} else if (chr == '\b') {
+		--vga_cursor_pos;
+		video[vga_cursor_pos] = ' ';
+	} else if (chr == '\a') {
+		start_speaker();
+		const uint64_t start_tick = tick;
+		while (tick - start_tick < 150) {}
+		stop_speaker();
+		++vga_cursor_pos;
+
 	} else {
 		video[vga_cursor_pos++] = PACK_CHR_ATTRS(chr, attrs);;
 	}
