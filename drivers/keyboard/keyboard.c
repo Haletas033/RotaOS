@@ -38,7 +38,7 @@ void keyboard_handler(void) {
         chr &= ~32;
     }
 
-    if (chr >= '0' && chr <= '-' && (shift_down ^ caps_down)) {
+    if (chr >= '0' && chr <= '9' && (shift_down ^ caps_down)) {
         chr = number_to_symbol[chr - '0' - 1];
     }
     vga_print_char(default_video, chr, VGA_DEFAULT_COLOR);
