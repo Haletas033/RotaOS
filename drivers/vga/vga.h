@@ -15,10 +15,12 @@
 
 extern volatile uint16_t *default_video;
 
+void vga_hide_cursor();
 void vga_move_cursor(uint16_t pos);
 void vga_clear_rows(volatile uint16_t *video, uint16_t start_row, uint16_t end_row,
 	uint8_t chr, uint8_t attrs);
 void vga_clear_screen(volatile uint16_t *video, uint8_t chr, uint8_t attrs);
+void vga_draw_frame(const uint8_t *frame);
 void vga_scroll_screen(volatile uint16_t *video, uint8_t rows);
 void vga_print_char(volatile uint16_t *video, uint8_t chr, uint8_t attrs);
 void vga_print_str(volatile uint16_t *video, const char *msg, uint8_t attrs);

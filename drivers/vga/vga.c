@@ -11,6 +11,12 @@ volatile uint16_t *default_video = VGA_VIDEO_MEMORY;
 
 static uint16_t vga_cursor_pos = 0;
 
+void vga_hide_cursor() {
+	outb(0x3D4, 0x0A);
+	const uint8_t cursor = inb(0x3D5);
+	outb(0x3D5, cursor | 0x20);
+}
+
 void vga_move_cursor(const uint16_t pos) {
 	outb(0x3D4, 0x0F);
 	outb(0x3D5, pos & 0xFF);
@@ -33,6 +39,12 @@ void vga_clear_screen(volatile uint16_t *video, const uint8_t chr, const uint8_t
 	vga_clear_rows(video, 0, VGA_ROW_COUNT, chr, attrs);
 	vga_cursor_pos = 0;
 	vga_move_cursor(0);
+}
+
+void vga_draw_frame(const uint8_t *frame) {
+	for (int i = 0; i < 2000; i++) {
+		VGA_VIDEO_MEMORY[i] = (0x0F << 8) | frame[i];
+	}
 }
 
 void vga_scroll_screen(volatile uint16_t *video, const uint8_t rows) {
